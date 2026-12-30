@@ -1,7 +1,7 @@
 /* eslint-disable camelcase */
 /* eslint-disable prefer-template */
 /* eslint-disable no-nested-ternary */
-import { Button, Dropdown, Menu, Table, Tag, Tooltip } from "antd";
+import { Button, Dropdown, Menu, Modal, Table, Tag, Tooltip } from "antd";
 import React, { FC, useEffect, useState } from "react";
 import dayjs from "dayjs";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -193,6 +193,36 @@ const CustomerInvoiceView: FC<Props> = ({
       },
     }
   );
+
+  const voidInvoice = useMutation(
+    (invoice_id: string) => Invoices.voidInvoice(invoice_id),
+    {
+      onSuccess: () => {
+        toast.success("Invoice voided", {
+          position: toast.POSITION.TOP_CENTER,
+        });
+        queryClient.invalidateQueries(["customer_detail", customerId]);
+      },
+      onError: () => {
+        toast.error("Failed to void the invoice", {
+          position: toast.POSITION.TOP_CENTER,
+        });
+      },
+    }
+  );
+
+  const confirmVoid = (
+    record: components["schemas"]["CustomerDetail"]["invoices"][0]
+  ) => {
+    Modal.confirm({
+      title: `Void invoice ${record.invoice_number}?`,
+      content:
+        "The invoice is cancelled and no longer owed. A voided invoice cannot be paid or restored, and a paid invoice cannot be voided.",
+      okText: "Void invoice",
+      okButtonProps: { danger: true },
+      onOk: () => voidInvoice.mutateAsync(record.invoice_id),
+    });
+  };
 
   useEffect(() => {
     if (selectedRecord !== undefined) {
@@ -409,6 +439,27 @@ const CustomerInvoiceView: FC<Props> = ({
                           </div>
                         </Menu.Item>
                       )}
+                    {record.payment_status === "unpaid" && (
+                      <Menu.Item
+                        key="3"
+                        onClick={() => {
+                          if (
+                            (import.meta as any).env.VITE_IS_DEMO === "true"
+                          ) {
+                            toast.error(
+                              "This feature is disabled in the demo",
+                              {
+                                position: toast.POSITION.TOP_CENTER,
+                              }
+                            );
+                          } else {
+                            confirmVoid(record);
+                          }
+                        }}
+                      >
+                        <div className="archiveLabel">Void Invoice</div>
+                      </Menu.Item>
+                    )}
                   </Menu>
                 }
                 trigger={["click"]}

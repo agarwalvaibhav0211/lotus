@@ -6144,6 +6144,23 @@
         ],
         "type": "object"
       },
+      "InvoiceVoided": {
+        "properties": {
+          "event_type": {
+            "default": "invoice.voided",
+            "readOnly": true,
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Invoice"
+          }
+        },
+        "required": [
+          "event_type",
+          "payload"
+        ],
+        "type": "object"
+      },
       "LightweightAddOn": {
         "properties": {
           "addon_id": {
@@ -13080,12 +13097,13 @@
           },
           "triggers_in": {
             "items": {
-              "description": "* `customer.created` - customer.created\n* `invoice.created` - invoice.created\n* `invoice.paid` - invoice.paid\n* `invoice.past_due` - invoice.past_due\n* `subscription.created` - subscription.created\n* `usage_alert.triggered` - usage_alert.triggered\n* `subscription.cancelled` - subscription.cancelled\n* `subscription.renewed` - subscription.renewed",
+              "description": "* `customer.created` - customer.created\n* `invoice.created` - invoice.created\n* `invoice.paid` - invoice.paid\n* `invoice.past_due` - invoice.past_due\n* `invoice.voided` - invoice.voided\n* `subscription.created` - subscription.created\n* `usage_alert.triggered` - usage_alert.triggered\n* `subscription.cancelled` - subscription.cancelled\n* `subscription.renewed` - subscription.renewed",
               "enum": [
                 "customer.created",
                 "invoice.created",
                 "invoice.paid",
                 "invoice.past_due",
+                "invoice.voided",
                 "subscription.cancelled",
                 "subscription.created",
                 "subscription.renewed",
@@ -13110,12 +13128,13 @@
       "WebhookTrigger": {
         "properties": {
           "trigger_name": {
-            "description": "* `customer.created` - customer.created\n* `invoice.created` - invoice.created\n* `invoice.paid` - invoice.paid\n* `invoice.past_due` - invoice.past_due\n* `subscription.created` - subscription.created\n* `usage_alert.triggered` - usage_alert.triggered\n* `subscription.cancelled` - subscription.cancelled\n* `subscription.renewed` - subscription.renewed",
+            "description": "* `customer.created` - customer.created\n* `invoice.created` - invoice.created\n* `invoice.paid` - invoice.paid\n* `invoice.past_due` - invoice.past_due\n* `invoice.voided` - invoice.voided\n* `subscription.created` - subscription.created\n* `usage_alert.triggered` - usage_alert.triggered\n* `subscription.cancelled` - subscription.cancelled\n* `subscription.renewed` - subscription.renewed",
             "enum": [
               "customer.created",
               "invoice.created",
               "invoice.paid",
               "invoice.past_due",
+              "invoice.voided",
               "subscription.cancelled",
               "subscription.created",
               "subscription.renewed",
@@ -13132,12 +13151,13 @@
       "WebhookTriggerRequest": {
         "properties": {
           "trigger_name": {
-            "description": "* `customer.created` - customer.created\n* `invoice.created` - invoice.created\n* `invoice.paid` - invoice.paid\n* `invoice.past_due` - invoice.past_due\n* `subscription.created` - subscription.created\n* `usage_alert.triggered` - usage_alert.triggered\n* `subscription.cancelled` - subscription.cancelled\n* `subscription.renewed` - subscription.renewed",
+            "description": "* `customer.created` - customer.created\n* `invoice.created` - invoice.created\n* `invoice.paid` - invoice.paid\n* `invoice.past_due` - invoice.past_due\n* `invoice.voided` - invoice.voided\n* `subscription.created` - subscription.created\n* `usage_alert.triggered` - usage_alert.triggered\n* `subscription.cancelled` - subscription.cancelled\n* `subscription.renewed` - subscription.renewed",
             "enum": [
               "customer.created",
               "invoice.created",
               "invoice.paid",
               "invoice.past_due",
+              "invoice.voided",
               "subscription.cancelled",
               "subscription.created",
               "subscription.renewed",
@@ -15967,6 +15987,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceDetail"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "knoxTokenAuth": []
+          },
+          {
+            "OrganizationApiKeyAuth": [],
+            "TokenAuth": []
+          }
+        ],
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/app/invoices/{invoice_id}/void/": {
+      "post": {
+        "operationId": "app_invoices_void_create",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
                 }
               }
             },
@@ -20200,6 +20260,28 @@
                     "application/json": {
                       "schema": {
                         "$ref": "#/components/schemas/InvoicePastDue"
+                      }
+                    }
+                  },
+                  "required": true
+                },
+                "responses": {
+                  "200": {
+                    "description": "No response body"
+                  }
+                }
+              }
+            }
+          },
+          "invoice.voided": {
+            "{$request.body#/webhook_url}": {
+              "post": {
+                "description": "Invoice voided webhook",
+                "requestBody": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "$ref": "#/components/schemas/InvoiceVoided"
                       }
                     }
                   },

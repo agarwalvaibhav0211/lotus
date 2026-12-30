@@ -7007,6 +7007,18 @@ components:
       - payment_date
       - source
       type: object
+    InvoiceVoided:
+      properties:
+        event_type:
+          default: invoice.voided
+          readOnly: true
+          type: string
+        payload:
+          $ref: '#/components/schemas/Invoice'
+      required:
+      - event_type
+      - payload
+      type: object
     LightweightAddOn:
       properties:
         addon_id:
@@ -14267,6 +14279,7 @@ components:
               * `invoice.created` - invoice.created
               * `invoice.paid` - invoice.paid
               * `invoice.past_due` - invoice.past_due
+              * `invoice.voided` - invoice.voided
               * `subscription.created` - subscription.created
               * `usage_alert.triggered` - usage_alert.triggered
               * `subscription.cancelled` - subscription.cancelled
@@ -14276,6 +14289,7 @@ components:
             - invoice.created
             - invoice.paid
             - invoice.past_due
+            - invoice.voided
             - subscription.cancelled
             - subscription.created
             - subscription.renewed
@@ -14298,6 +14312,7 @@ components:
             * `invoice.created` - invoice.created
             * `invoice.paid` - invoice.paid
             * `invoice.past_due` - invoice.past_due
+            * `invoice.voided` - invoice.voided
             * `subscription.created` - subscription.created
             * `usage_alert.triggered` - usage_alert.triggered
             * `subscription.cancelled` - subscription.cancelled
@@ -14307,6 +14322,7 @@ components:
           - invoice.created
           - invoice.paid
           - invoice.past_due
+          - invoice.voided
           - subscription.cancelled
           - subscription.created
           - subscription.renewed
@@ -14323,6 +14339,7 @@ components:
             * `invoice.created` - invoice.created
             * `invoice.paid` - invoice.paid
             * `invoice.past_due` - invoice.past_due
+            * `invoice.voided` - invoice.voided
             * `subscription.created` - subscription.created
             * `usage_alert.triggered` - usage_alert.triggered
             * `subscription.cancelled` - subscription.cancelled
@@ -14332,6 +14349,7 @@ components:
           - invoice.created
           - invoice.paid
           - invoice.past_due
+          - invoice.voided
           - subscription.cancelled
           - subscription.created
           - subscription.renewed
@@ -15033,6 +15051,29 @@ paths:
   /api/invoices/{invoice_id}/send/:
     post:
       operationId: api_invoices_send_create
+      parameters:
+      - in: path
+        name: invoice_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+      security:
+      - knoxTokenAuth: []
+      - OrganizationApiKeyAuth: []
+        TokenAuth: []
+      tags:
+      - api
+  /api/invoices/{invoice_id}/void/:
+    post:
+      operationId: api_invoices_void_create
       parameters:
       - in: path
         name: invoice_id
@@ -17490,6 +17531,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/InvoiceDetail'
+          description: ''
+      security:
+      - knoxTokenAuth: []
+      - OrganizationApiKeyAuth: []
+        TokenAuth: []
+      tags:
+      - app
+  /app/invoices/{invoice_id}/void/:
+    post:
+      operationId: app_invoices_void_create
+      parameters:
+      - in: path
+        name: invoice_id
+        required: true
+        schema:
+          format: uuid
+          type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
           description: ''
       security:
       - knoxTokenAuth: []
@@ -20035,6 +20099,19 @@ paths:
                   application/json:
                     schema:
                       $ref: '#/components/schemas/InvoicePastDue'
+                required: true
+              responses:
+                '200':
+                  description: No response body
+        invoice.voided:
+          '{$request.body#/webhook_url}':
+            post:
+              description: Invoice voided webhook
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      $ref: '#/components/schemas/InvoiceVoided'
                 required: true
               responses:
                 '200':

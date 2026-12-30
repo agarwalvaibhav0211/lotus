@@ -1,4 +1,5 @@
 import hashlib
+import logging
 
 import stripe
 from django.conf import settings
@@ -18,6 +19,8 @@ from metering_billing.kafka.producer import Producer
 from metering_billing.models import Invoice, MunimOrganizationIntegration
 from metering_billing.utils import now_utc
 from metering_billing.utils.enums import PAYMENT_PROCESSORS
+
+logger = logging.getLogger("django.server")
 
 STRIPE_WEBHOOK_SECRET = settings.STRIPE_WEBHOOK_SECRET
 STRIPE_TEST_SECRET_KEY = settings.STRIPE_TEST_SECRET_KEY
@@ -140,6 +143,15 @@ def munim_webhook_endpoint(request):
             organization=organization,
         ).first()
         if (
+            matching_invoice
+            and matching_invoice.payment_status == Invoice.PaymentStatus.VOIDED
+        ):
+            # voided here, but Munim still shows it open and then collected: keep it voided for a human to reconcile
+            logger.error(
+                "Munim reported voided invoice %s as paid",
+                matching_invoice.invoice_number,
+            )
+        elif (
             matching_invoice
             and matching_invoice.payment_status != Invoice.PaymentStatus.PAID
         ):

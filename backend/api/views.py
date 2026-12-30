@@ -1597,6 +1597,7 @@ class InvoiceViewSet(PermissionPolicyMixin, viewsets.ModelViewSet):
         "partial_update": [IsAuthenticated & ValidOrganization],
         "create": [ValidOrganization],
         "send": [ValidOrganization],
+        "void": [IsAuthenticated & ValidOrganization],
     }
 
     def get_object(self):
@@ -1669,6 +1670,19 @@ class InvoiceViewSet(PermissionPolicyMixin, viewsets.ModelViewSet):
         invoice = self.get_object()
         generate_external_payment_obj(invoice)
         invoice.refresh_from_db()
+        return Response(
+            InvoiceSerializer(invoice, context=self.get_serializer_context()).data,
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(request=None, responses=InvoiceSerializer)
+    @action(detail=True, methods=["post"], url_path="void", url_name="void")
+    def void(self, request, *args, **kwargs):
+        invoice = self.get_object()
+        try:
+            invoice.void()
+        except ValueError as e:
+            raise ValidationError(str(e))
         return Response(
             InvoiceSerializer(invoice, context=self.get_serializer_context()).data,
             status=status.HTTP_200_OK,

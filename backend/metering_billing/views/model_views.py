@@ -16,6 +16,7 @@ from api.serializers.webhook_serializers import (
     CustomerCreatedSerializer,
     InvoiceCreatedSerializer,
     InvoicePaidSerializer,
+    InvoiceVoidedSerializer,
     InvoicePastDueSerializer,
     SubscriptionCancelledSerializer,
     SubscriptionCreatedSerializer,
@@ -381,6 +382,15 @@ class WebhookViewSet(PermissionPolicyMixin, viewsets.ModelViewSet):
                 extend_schema(
                     description="Invoice paid webhook",
                     request=InvoicePaidSerializer,
+                    responses={200: None},
+                ),
+            ),
+            OpenApiCallback(
+                WEBHOOK_TRIGGER_EVENTS.INVOICE_VOIDED.value,
+                "{$request.body#/webhook_url}",
+                extend_schema(
+                    description="Invoice voided webhook",
+                    request=InvoiceVoidedSerializer,
                     responses={200: None},
                 ),
             ),

@@ -31,6 +31,13 @@ class InvoicePaidSerializer(serializers.Serializer):
     )
 
 
+class InvoiceVoidedSerializer(serializers.Serializer):
+    payload = InvoiceSerializer()
+    event_type = serializers.CharField(
+        default=WEBHOOK_TRIGGER_EVENTS.INVOICE_VOIDED, read_only=True
+    )
+
+
 class InvoicePastDueSerializer(serializers.Serializer):
     payload = InvoiceSerializer()
     event_type = serializers.CharField(

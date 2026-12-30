@@ -22,7 +22,7 @@ from django.core.validators import (
     MinLengthValidator,
     MinValueValidator,
 )
-from django.db import connection, models
+from django.db import connection, models, transaction
 from django.db.models import Count, F, FloatField, Q, Sum
 from django.db.models.constraints import CheckConstraint, UniqueConstraint
 from django.db.models.functions import Cast, Coalesce, Lower
@@ -75,7 +75,11 @@ from metering_billing.utils.enums import (
     TAX_PROVIDER,
     WEBHOOK_TRIGGER_EVENTS,
 )
-from metering_billing.webhooks import invoice_paid_webhook, usage_alert_webhook
+from metering_billing.webhooks import (
+    invoice_paid_webhook,
+    invoice_voided_webhook,
+    usage_alert_webhook,
+)
 from rest_framework_api_key.models import AbstractAPIKey
 from simple_history.models import HistoricalRecords
 from svix.api import ApplicationIn, EndpointIn, EndpointSecretRotateIn, EndpointUpdate
@@ -2005,6 +2009,35 @@ class Invoice(models.Model):
 
     def __str__(self):
         return str(self.invoice_number)
+
+    def void(self):
+        """
+        Cancel an unpaid invoice that is no longer owed, and announce it to the webhook endpoints.
+
+        A voided invoice no longer counts as invoiced, so as a safeguard the billing records whose
+        period is over, and the recurring charges, are closed with it. Usage records that are still
+        running stay open, so the voided usage can be billed again on their next invoice.
+        """
+        if self.payment_status == Invoice.PaymentStatus.PAID:
+            raise ValueError(
+                "Cannot void a paid invoice. Please create a credit note instead."
+            )
+        if self.payment_status == Invoice.PaymentStatus.VOIDED:
+            raise ValueError("Invoice is already voided.")
+        with transaction.atomic():
+            BillingRecord.objects.filter(
+                Q(end_date__lte=now_utc()) | Q(recurring_charge__isnull=False),
+                id__in=self.line_items.filter(
+                    associated_billing_record__isnull=False
+                ).values("associated_billing_record"),
+            ).update(fully_billed=True)
+            self.payment_status = Invoice.PaymentStatus.VOIDED
+            self.save()
+            if self.amount > 0:
+                # after commit: the receiver reads the invoice, and a rolled-back void must not be announced
+                transaction.on_commit(
+                    lambda: invoice_voided_webhook(self, self.organization)
+                )
 
     def save(self, *args, **kwargs):
         if not self.currency:

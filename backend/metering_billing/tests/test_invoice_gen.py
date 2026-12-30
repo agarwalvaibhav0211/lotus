@@ -523,6 +523,115 @@ class TestOneOffInvoice:
 
 
 @pytest.mark.django_db(transaction=True)
+class TestVoidInvoice:
+    def _create_unpaid_invoice(self, setup_dict):
+        payload = {
+            "customer_id": setup_dict["customer"].customer_id,
+            "currency_code": "USD",
+            "line_items": [{"name": "Setup fee", "amount": "100.00"}],
+        }
+        response = setup_dict["client"].post(
+            reverse("invoice-list"),
+            data=json.dumps(payload, cls=DjangoJSONEncoder),
+            content_type="application/json",
+        )
+        assert response.status_code == status.HTTP_201_CREATED
+        return Invoice.objects.get(
+            invoice_id=response.data["invoice_id"].removeprefix("invoice_")
+        )
+
+    def _void(self, setup_dict, invoice):
+        return setup_dict["client"].post(
+            reverse("invoice-void", kwargs={"invoice_id": invoice.invoice_id}),
+            content_type="application/json",
+        )
+
+    def test_void_unpaid_invoice(self, invoice_test_common_setup):
+        setup_dict = invoice_test_common_setup(auth_method="both")
+        invoice = self._create_unpaid_invoice(setup_dict)
+        assert invoice.payment_status == Invoice.PaymentStatus.UNPAID
+
+        response = self._void(setup_dict, invoice)
+
+        assert response.status_code == status.HTTP_200_OK
+        invoice.refresh_from_db()
+        assert invoice.payment_status == Invoice.PaymentStatus.VOIDED
+
+    def test_void_announces_the_voided_invoice(
+        self, invoice_test_common_setup, django_capture_on_commit_callbacks
+    ):
+        setup_dict = invoice_test_common_setup(auth_method="both")
+        invoice = self._create_unpaid_invoice(setup_dict)
+
+        with mock.patch(
+            "metering_billing.models.invoice_voided_webhook"
+        ) as mock_voided_webhook:
+            with django_capture_on_commit_callbacks(execute=True):
+                response = self._void(setup_dict, invoice)
+
+        assert response.status_code == status.HTTP_200_OK
+        mock_voided_webhook.assert_called_once()
+        assert mock_voided_webhook.call_args[0][0].pk == invoice.pk
+
+    def test_cannot_void_paid_invoice(self, invoice_test_common_setup):
+        setup_dict = invoice_test_common_setup(auth_method="both")
+        invoice = self._create_unpaid_invoice(setup_dict)
+        invoice.payment_status = Invoice.PaymentStatus.PAID
+        invoice.save()
+
+        response = self._void(setup_dict, invoice)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        invoice.refresh_from_db()
+        assert invoice.payment_status == Invoice.PaymentStatus.PAID
+
+    def test_cannot_void_twice(self, invoice_test_common_setup):
+        setup_dict = invoice_test_common_setup(auth_method="both")
+        invoice = self._create_unpaid_invoice(setup_dict)
+        assert self._void(setup_dict, invoice).status_code == status.HTTP_200_OK
+
+        response = self._void(setup_dict, invoice)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_voided_invoice_is_not_billed_again(self, invoice_test_common_setup):
+        setup_dict = invoice_test_common_setup(auth_method="both")
+        mock_date = setup_dict["subscription_record"].end_date + relativedelta(
+            minutes=30, seconds=1
+        )
+
+        def run_nightly_job():
+            with (
+                mock.patch("metering_billing.tasks.now_utc", return_value=mock_date),
+                mock.patch("metering_billing.invoice.now_utc", return_value=mock_date),
+            ):
+                calculate_invoice_inner()
+
+        run_nightly_job()
+        invoice = Invoice.objects.filter(
+            payment_status=Invoice.PaymentStatus.UNPAID
+        ).get()
+        # As in production, where the records behind an issued invoice stay open and the nightly
+        # job keeps visiting them; only the invoice itself stops them being billed again.
+        BillingRecord.objects.filter(
+            id__in=invoice.line_items.values("associated_billing_record")
+        ).update(fully_billed=False)
+        with mock.patch("metering_billing.models.now_utc", return_value=mock_date):
+            response = self._void(setup_dict, invoice)
+        assert response.status_code == status.HTTP_200_OK
+        invoices_after_void = Invoice.objects.exclude(
+            payment_status=Invoice.PaymentStatus.VOIDED
+        ).count()
+
+        run_nightly_job()
+
+        assert (
+            Invoice.objects.exclude(payment_status=Invoice.PaymentStatus.VOIDED).count()
+            == invoices_after_void
+        )
+
+
+@pytest.mark.django_db(transaction=True)
 class TestInvoiceTask:
     def test_call_invoice_on_subscription_end(self, invoice_test_common_setup):
         setup_dict = invoice_test_common_setup(auth_method="api_key")

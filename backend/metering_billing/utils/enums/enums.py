@@ -194,6 +194,7 @@ class WEBHOOK_TRIGGER_EVENTS(models.TextChoices):
     INVOICE_CREATED = ("invoice.created", _("invoice.created"))
     INVOICE_PAID = ("invoice.paid", _("invoice.paid"))
     INVOICE_PAST_DUE = ("invoice.past_due", _("invoice.past_due"))
+    INVOICE_VOIDED = ("invoice.voided", _("invoice.voided"))
     SUBSCRIPTION_CREATED = ("subscription.created", _("subscription.created"))
     USAGE_ALERT_TRIGGERED = ("usage_alert.triggered", _("usage_alert.triggered"))
     SUBSCRIPTION_CANCELLED = ("subscription.cancelled", _("subscription.cancelled"))

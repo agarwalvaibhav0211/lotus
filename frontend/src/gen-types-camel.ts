@@ -174,6 +174,9 @@ export interface paths {
   "/app/invoices/{invoiceId}/send/": {
     post: operations["appInvoicesSendCreate"];
   };
+  "/app/invoices/{invoiceId}/void/": {
+    post: operations["appInvoicesVoidCreate"];
+  };
   "/app/login/": {
     post: operations["appLoginCreate"];
   };
@@ -3698,6 +3701,11 @@ export interface components {
        */
       source: "braintree" | "lotusOutOfBand" | "munim" | "stripe";
     };
+    InvoiceVoided: {
+      /** @default invoice.voided */
+      eventType: string;
+      payload: components["schemas"]["Invoice"];
+    };
     LightweightAddOn: {
       /** @description The ID of the add-on plan. */
       addonId: string;
@@ -7047,7 +7055,7 @@ export interface components {
     };
     WebhookEndpointRequest: {
       name?: string;
-      triggersIn: ("customer.created" | "invoice.created" | "invoice.paid" | "invoice.pastDue" | "subscription.cancelled" | "subscription.created" | "subscription.renewed" | "usageAlert.triggered")[];
+      triggersIn: ("customer.created" | "invoice.created" | "invoice.paid" | "invoice.pastDue" | "invoice.voided" | "subscription.cancelled" | "subscription.created" | "subscription.renewed" | "usageAlert.triggered")[];
       webhookUrl: string;
     };
     WebhookTrigger: {
@@ -7056,13 +7064,14 @@ export interface components {
        * * `invoice.created` - invoice.created
        * * `invoice.paid` - invoice.paid
        * * `invoice.pastDue` - invoice.pastDue
+       * * `invoice.voided` - invoice.voided
        * * `subscription.created` - subscription.created
        * * `usageAlert.triggered` - usageAlert.triggered
        * * `subscription.cancelled` - subscription.cancelled
        * * `subscription.renewed` - subscription.renewed 
        * @enum {string}
        */
-      triggerName: "customer.created" | "invoice.created" | "invoice.paid" | "invoice.pastDue" | "subscription.cancelled" | "subscription.created" | "subscription.renewed" | "usageAlert.triggered";
+      triggerName: "customer.created" | "invoice.created" | "invoice.paid" | "invoice.pastDue" | "invoice.voided" | "subscription.cancelled" | "subscription.created" | "subscription.renewed" | "usageAlert.triggered";
     };
     WebhookTriggerRequest: {
       /**
@@ -7070,13 +7079,14 @@ export interface components {
        * * `invoice.created` - invoice.created
        * * `invoice.paid` - invoice.paid
        * * `invoice.pastDue` - invoice.pastDue
+       * * `invoice.voided` - invoice.voided
        * * `subscription.created` - subscription.created
        * * `usageAlert.triggered` - usageAlert.triggered
        * * `subscription.cancelled` - subscription.cancelled
        * * `subscription.renewed` - subscription.renewed 
        * @enum {string}
        */
-      triggerName: "customer.created" | "invoice.created" | "invoice.paid" | "invoice.pastDue" | "subscription.cancelled" | "subscription.created" | "subscription.renewed" | "usageAlert.triggered";
+      triggerName: "customer.created" | "invoice.created" | "invoice.paid" | "invoice.pastDue" | "invoice.voided" | "subscription.cancelled" | "subscription.created" | "subscription.renewed" | "usageAlert.triggered";
     };
   };
   responses: never;
@@ -8033,6 +8043,20 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["InvoiceDetail"];
+        };
+      };
+    };
+  };
+  appInvoicesVoidCreate: {
+    parameters: {
+      path: {
+        invoiceId: string;
+      };
+    };
+    responses: {
+      200: {
+        content: {
+          "application/json": components["schemas"]["Invoice"];
         };
       };
     };

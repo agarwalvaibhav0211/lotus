@@ -695,6 +695,8 @@ export const Invoices = {
     }),
   sendToPaymentProcessor: (invoice_id: string): Promise<InvoiceType> =>
     requests.post(`app/invoices/${invoice_id}/send`, {}),
+  voidInvoice: (invoice_id: string): Promise<InvoiceType> =>
+    requests.post(`app/invoices/${invoice_id}/void/`, {}),
   getDraftInvoice: (customer_id: string): Promise<DraftInvoiceType> =>
     requests.get(`app/customers/${customer_id}/draft_invoice/`),
   getInvoiceUrl: (invoice_id: string): Promise<{ url: string }> =>
